@@ -82,7 +82,8 @@ from .model import Obs, RESOURCE_RE, kind_of_resource, system_of_kind  # noqa: E
 PHONE_RE = re.compile(r"\+\d[\d ()\-]{7,}\d")
 
 
-def parse_doc_text(file_id: str, text: str, captured_at, links: dict, *, is_pdf: bool) -> list[Obs]:
+def parse_doc_text(file_id: str, text: str, captured_at, links: dict, *, is_pdf: bool,
+                   known_emails: frozenset | set = frozenset()) -> list[Obs]:
     """Turn OCR / pdftotext output into observations.
 
     ``links`` maps resource_id -> dict(emails, users, label, time) taken from the
@@ -128,8 +129,11 @@ def parse_doc_text(file_id: str, text: str, captured_at, links: dict, *, is_pdf:
             o.phones.add(norm_phone(p))
         link = links.get(rid)
         # The catalog link only fills in what the page does not show; if the
-        # page names a different person the page wins (activity is a claim).
-        if link and not (o.emails and not (o.emails & set(link.get("emails", ())))):
+        # page names a different *known* person the page wins (activity is a
+        # claim).  A page persona that is nobody in the identity table (a
+        # template placeholder) cannot contradict the link.
+        clash = {e for e in o.emails if e in known_emails} - set(link.get("emails", ())) if link else set()
+        if link and not clash:
             o.emails |= set(link.get("emails", ()))
             o.users |= set(link.get("users", ()))
         o.fields["_text"] = ctx

@@ -25,6 +25,7 @@ def covered_systems(obs: list[Obs], path: Path) -> set[str]:
 def load_evidence(ds: Dataset, links: dict | None = None) -> dict[str, LoadedFile]:
     out: dict[str, LoadedFile] = {}
     links = links or {}
+    known = {i.email.lower() for i in ds.identities}
     for meta in ds.evidence:
         path = ds.root / meta.file_path
         lf = LoadedFile(meta=meta)
@@ -42,9 +43,9 @@ def load_evidence(ds: Dataset, links: dict | None = None) -> dict[str, LoadedFil
             elif suffix == ".txt":
                 lf.obs = parse_text_ledger(path, meta.file_id, meta.captured_at)
             elif suffix == ".pdf":
-                lf.obs = parse_doc_text(meta.file_id, pdf_text(path), meta.captured_at, links, is_pdf=True)
+                lf.obs = parse_doc_text(meta.file_id, pdf_text(path), meta.captured_at, links, is_pdf=True, known_emails=known)
             elif suffix in (".png", ".jpg", ".jpeg"):
-                lf.obs = parse_doc_text(meta.file_id, image_text(path), meta.captured_at, links, is_pdf=False)
+                lf.obs = parse_doc_text(meta.file_id, image_text(path), meta.captured_at, links, is_pdf=False, known_emails=known)
         except Exception as exc:  # keep going; one bad file must not sink the run
             print(f"warning: failed to parse {meta.file_path}: {exc}")
         for o in lf.obs:
