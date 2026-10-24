@@ -1,0 +1,4 @@
+# Core pipeline uses only the Python standard library (3.10+).
+# Optional: OCR for the PNG evidence (the pipeline degrades gracefully
+# without it and falls back to filename/manifest hints only).
+rapidocr-onnxruntime>=1.3
