@@ -116,6 +116,10 @@ def parse_doc_text(file_id: str, text: str, captured_at, links: dict, *, is_pdf:
                 observed_at=captured_at, store="pdf" if is_pdf else "image")
         o.fields["exists"] = True
         ctx = " ".join(lines[i] for i in idxs)
+        if len(found) == 1:
+            # a single-record document (e.g. a ticket PDF): every identifier on the
+            # page describes that record, even when printed on another line
+            ctx = text
         for e in EMAIL_RE.findall(ctx):
             o.emails.add(norm_email(e))
         for u in USER_RE.findall(ctx):

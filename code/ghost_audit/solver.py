@@ -116,9 +116,22 @@ class CaseState:
     chain: list = field(default_factory=list)
 
 
+def retention_records(ctx: Context, profile: Profile, audit_at: datetime) -> set[str]:
+    """Audit/legal-hold records name their subject explicitly; accept any capture
+    whose own event time is not after the audit."""
+    toks = profile.tokens()
+    out = set()
+    for lf in ctx.files.values():
+        for o in lf.obs:
+            if o.kind in ("audit", "legal") and obs_time(ctx, o) <= audit_at and (o.tokens() & toks):
+                out.add(o.resource_id)
+    return out
+
+
 def prepare(ctx: Context, req: Request) -> CaseState:
     profile = ctx.resolver.resolve(req)
     carrier, linked = find_carrier(ctx, profile, req.audit_at)
+    linked = set(linked) | retention_records(ctx, profile, req.audit_at)
     carrier_rids = {o.resource_id for o in ctx.files[carrier].obs} if carrier else set()
     st = CaseState(req, profile, carrier, linked, carrier_rids)
     lat = ctx.lattice
@@ -182,8 +195,18 @@ def assign_anchors(states: list[CaseState]) -> None:
         pending.remove(s)
 
 
+def latest_any(ctx: Context, rid: str, audit_at: datetime) -> list[Obs]:
+    cands = [o for o in ctx.by_resource.get(rid, ()) if obs_time(ctx, o) <= audit_at]
+    if not cands:
+        return []
+    best = max(obs_time(ctx, o) for o in cands)
+    return [o for o in cands if obs_time(ctx, o) == best]
+
+
 def carrier_obs(ctx: Context, st: CaseState, rid: str) -> list[Obs]:
     audit_at = st.req.audit_at
+    if rid.startswith(("audit_record_", "legal_hold_")):
+        return latest_any(ctx, rid, audit_at)
     if st.carrier:
         grp = [o for o in ctx.files[st.carrier].obs if o.resource_id == rid and obs_time(ctx, o) <= audit_at]
         if grp:
@@ -204,9 +227,15 @@ def fallback_file(ctx: Context, st: CaseState, system_id: str) -> str | None:
     return best
 
 
-def to_item(rid: str, grp: list[Obs], audit_at) -> Item | None:
+def to_item(rid: str, grp: list[Obs], audit_at, ctx: Context | None = None) -> Item | None:
     s = summarize(grp, audit_at)
     k = s["kind"]
+    if k == "support_message" and ctx is not None:
+        # the deletion worker removes whole support records (attachments) and
+        # redacts message bodies; its operation tells which one this is
+        ops = {a.event_type for a in ctx.act.by_resource.get(rid, ())}
+        if "DELETE_RECORD" in ops and "REDACT_RECORD" not in ops:
+            k = s["kind"] = "support_attachment"
     if k in FIX_KINDS_PRESENT:
         if not s["exists"] and k != "account":
             return None
@@ -239,7 +268,9 @@ def solve_state(ctx: Context, st: CaseState) -> tuple[str, list[dict]]:
                 if fid:
                     items[rid] = Item("account_service", rid, "account", False, fid)
             continue
-        it = to_item(rid, grp, audit_at)
+        it = to_item(rid, grp, audit_at, ctx)
+        if it and ctx.file_time[it.evidence_id] > audit_at:
+            it.evidence_id = st.carrier or it.evidence_id
         if it:
             items[rid] = it
     steps = build_steps(list(items.values()))
