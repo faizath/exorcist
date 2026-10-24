@@ -11,6 +11,7 @@ from .activity import ActivityIndex, catalog_links
 from .evidence.model import Obs
 from .evidence.registry import LoadedFile, load_evidence
 from .identity import IdentityResolver, Profile
+from .intent import is_deletion_request
 from .lattice import Lattice
 from .loaders import Dataset, Request
 from .steps import Item, build_steps, has_finding
@@ -278,7 +279,30 @@ def solve_state(ctx: Context, st: CaseState) -> tuple[str, list[dict]]:
     return status, steps
 
 
+def not_a_deletion(ctx: Context, req: Request, st: CaseState | None = None) -> bool:
+    """The wording asks for no deletion and nothing shows a deletion pipeline for the subject."""
+    if is_deletion_request(req.request_text):
+        return False
+    if st is None:
+        st = prepare(ctx, req)
+    accounts = [r for r in st.linked if r.startswith("account_")]
+    classified = any(a.event_type == "CLASSIFY_REQUEST" for r in accounts for a in ctx.act.by_resource.get(r, ()))
+    if classified:
+        return True
+    # a carrier-confirmed anchor means the deletion pipeline really ran for this subject
+    return not (st.candidates and st.candidates[0][0] >= 10)
+
+
 def solve_all(ctx: Context, requests: list[Request]) -> dict[str, tuple[str, list[dict]]]:
-    sts = [prepare(ctx, r) for r in requests]
+    out: dict[str, tuple[str, list[dict]]] = {}
+    sts = []
+    for r in requests:
+        st = prepare(ctx, r)
+        if not_a_deletion(ctx, r, st):
+            out[r.case_id] = ("NOT_APPLICABLE", [])
+        else:
+            sts.append(st)
     assign_anchors(sts)
-    return {s.req.case_id: solve_state(ctx, s) for s in sts}
+    for s in sts:
+        out[s.req.case_id] = solve_state(ctx, s)
+    return {r.case_id: out[r.case_id] for r in requests}
