@@ -20,7 +20,7 @@ def case_sort_key(case_id: str):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Ghost Data deletion-audit agent")
+    p = argparse.ArgumentParser(description="Exorcist: ghost-data deletion-audit agent")
     p.add_argument("--dataset", type=Path, default=REPO / "dataset")
     p.add_argument("--requests", type=Path, default=None,
                    help="requests CSV (default: <dataset>/deletion_requests.csv)")

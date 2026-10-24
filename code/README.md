@@ -1,4 +1,4 @@
-# Ghost Data deletion-audit agent
+# Exorcist: ghost-data deletion-audit agent
 
 Deterministic, rule-based agent that audits whether deleted users' data really
 disappeared. It makes **no LLM calls** and needs no API keys.
