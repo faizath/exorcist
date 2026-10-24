@@ -1,0 +1,5 @@
+case_id,email,requested_at,reported_status,reported_at,audit_at,request_text
+extra_01,gabriel.costa@proton.me,2026-08-29T20:03:00Z,PARTIALLY_COMPLETE,2026-08-31T13:44:00Z,2026-09-14T16:10:00Z,Bitte löschen Sie mein Konto und alle damit verbundenen personenbezogenen Daten. Prüfen Sie auch frühere Kennungen und bestätigen Sie das Ergebnis.
+extra_02,jonas.berg@outlook.com,2026-08-29T06:51:00Z,PARTIALLY_COMPLETE,2026-08-30T17:12:00Z,2026-09-10T09:15:00Z,このアカウントを完全に削除してください。関連する検索データも含めて確認し、結果を教えてください。
+extra_03,novak.tomasz@icloud.com,2026-09-09T12:00:00Z,COMPLETE,2026-09-12T12:00:00Z,2026-10-01T12:00:00Z,Gostaria de excluir definitivamente minha conta e todos os dados pessoais. Verifiquem todos os sistemas e confirmem o resultado.
+extra_04,n.petrescu@yahoo.com,2026-09-01T08:00:00Z,NOT_STARTED,2026-09-02T08:00:00Z,2026-09-05T08:00:00Z,I only want to update my display name. Please do not delete anything and leave the account active.
