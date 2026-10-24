@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 
 from ..loaders import parse_ts
+from ..identity import tokens_in_text
 from .model import Obs, add_text_tokens, add_value, kind_of_resource, system_of_kind, truthy
 from .records import RECORD_TYPE_KIND, lookup_obs
 
@@ -122,10 +123,18 @@ def _apply(o: Obs, d: dict[str, str], event: str) -> None:
 def parse_log_file(path: Path, file_id: str, captured_at) -> list[Obs]:
     merged: dict[tuple[str, str], Obs] = {}
     order: list[Obs] = []
+    trace_tokens: dict[str, dict[str, set]] = {}
+    obs_traces: dict[int, set[str]] = {}
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         d = parse_line(line)
         if not d:
             continue
+        tid = d.get("trace_id") or ""
+        if tid:
+            tk = tokens_in_text(line)
+            acc = trace_tokens.setdefault(tid, {"emails": set(), "hashes": set(), "users": set(), "phones": set()})
+            for k in acc:
+                acc[k] |= tk[k]
         event = d.get("event", "")
         service = d.get("service", "")
         ts = parse_ts(d.get("ts"))
@@ -163,4 +172,15 @@ def parse_log_file(path: Path, file_id: str, captured_at) -> list[Obs]:
         o.fields.setdefault("events", []).append(event)
         o.fields.setdefault("services", set()).add(service)
         _apply(o, d, event)
+        if tid:
+            obs_traces.setdefault(id(o), set()).add(tid)
+    # a request trace ties the tokenless "completed" line to the "started" line
+    # that carried the lookup key
+    for o in order:
+        for tid in obs_traces.get(id(o), ()):
+            tk = trace_tokens[tid]
+            o.emails |= tk["emails"]
+            o.hashes |= tk["hashes"]
+            o.users |= tk["users"]
+            o.phones |= tk["phones"]
     return order
